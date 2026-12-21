@@ -25,7 +25,11 @@ class App(tk.Tk):
         self._load_playlists()
 
     def _build_ui(self):
-        tk.Label(self, text='Mes Playlists YouTube', font=('Arial', 14, 'bold')).pack(pady=10)
+        header = tk.Frame(self)
+        header.pack(fill='x', padx=20, pady=10)
+        tk.Label(header, text='Mes Playlists YouTube', font=('Arial', 14, 'bold')).pack(side='left')
+        self._reconnect_btn = tk.Button(header, text='Se reconnecter', command=self._on_reconnect)
+        self._reconnect_btn.pack(side='right')
 
         frame = tk.Frame(self)
         frame.pack(fill='both', expand=True, padx=20)
@@ -56,12 +60,23 @@ class App(tk.Tk):
         self._status = tk.Label(self, text='', fg='gray')
         self._status.pack(pady=4)
 
-    def _load_playlists(self):
-        self._status.config(text='Chargement des playlists...')
-        threading.Thread(target=self._fetch_playlists, daemon=True).start()
+    def _load_playlists(self, force_login=False):
+        self._reconnect_btn.config(state='disabled')
+        self._status.config(text='Connexion à YouTube...' if force_login else 'Chargement des playlists...')
+        threading.Thread(target=self._fetch_playlists, args=(force_login,), daemon=True).start()
 
+    def _on_reconnect(self):
+        if not messagebox.askyesno(
+            'Se reconnecter',
+            'La session YouTube actuelle va être oubliée et une fenêtre Chrome '
+            's\'ouvrira pour vous reconnecter.\n\nContinuer ?'
+        ):
+            return
+        self._listbox.delete(0, 'end')
+        self._playlists = []
+        self._load_playlists(force_login=True)
 
-    def _fetch_playlists(self):
+    def _fetch_playlists(self, force_login=False):
         try:
             def _wait():
                 # Message informatif seulement : export_cookies attend lui-même
@@ -72,13 +87,15 @@ class App(tk.Tk):
                     'Quand votre photo de profil apparaît sur YouTube, FERMEZ la fenêtre Chrome : '
                     'le chargement des playlists démarrera tout seul.'
                 ))
-            export_cookies(wait_fn=_wait)
+            export_cookies(wait_fn=_wait, force=force_login)
             self._playlists = get_user_playlists()
             self.after(0, self._populate_listbox)
 
         except Exception as e:
             err = str(e)
             self.after(0, lambda: self._status.config(text=f'Erreur : {err}'))
+        finally:
+            self.after(0, lambda: self._reconnect_btn.config(state='normal'))
 
     def _populate_listbox(self):
         self._listbox.delete(0, 'end')

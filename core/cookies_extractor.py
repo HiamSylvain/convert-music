@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import time
 import winreg
@@ -150,19 +151,39 @@ def get_cookiefile() -> str:
     return COOKIES_TMP
 
 
-def export_cookies(wait_fn=None):
+def reset_session():
+    """Oublie la session YouTube : profil Chrome dédié et cookies sauvegardés."""
+    for path in (COOKIES_DAT, COOKIES_TMP):
+        Path(path).unlink(missing_ok=True)
+    try:
+        shutil.rmtree(PROFILE_DIR)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        raise RuntimeError(
+            'Impossible de supprimer l\'ancien profil Chrome (encore ouvert ?). '
+            'Fermez toutes les fenêtres Chrome de l\'application puis réessayez.'
+        ) from e
+
+
+def export_cookies(wait_fn=None, force=False):
     if wait_fn is None:
         wait_fn = lambda: print('Connectez-vous à YouTube dans la fenêtre Chrome, puis fermez-la.')
 
-    # Toujours rafraîchir depuis le profil Chrome : YouTube fait tourner les
-    # cookies de session, un cookies.dat ancien finit par être rejeté (401).
-    try:
-        cookies = _read_profile_cookies()
-        if _is_logged_in(cookies):
-            _save_cookies(cookies)
-            return
-    except Exception as e:
-        print(f'Rafraîchissement silencieux des cookies impossible : {e}')
+    if force:
+        # Reconnexion manuelle : on repart d'un profil vierge, sinon une
+        # session révoquée mais encore présente serait réutilisée.
+        reset_session()
+    else:
+        # Toujours rafraîchir depuis le profil Chrome : YouTube fait tourner les
+        # cookies de session, un cookies.dat ancien finit par être rejeté (401).
+        try:
+            cookies = _read_profile_cookies()
+            if _is_logged_in(cookies):
+                _save_cookies(cookies)
+                return
+        except Exception as e:
+            print(f'Rafraîchissement silencieux des cookies impossible : {e}')
 
     _interactive_login(wait_fn)
 
