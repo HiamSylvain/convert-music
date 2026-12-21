@@ -7,8 +7,6 @@ PLAYLISTS_URL = 'https://www.youtube.com/feed/playlists'
 
 
 def get_user_playlists() -> list[dict]:
-    export_cookies()
-
     opts = {
         'quiet': True,
         'extract_flat': True,
@@ -32,5 +30,6 @@ def get_user_playlists() -> list[dict]:
 
 
 if __name__ == '__main__':
+    export_cookies()
     for p in get_user_playlists():
         print(f"{p['title']} ({p['count']} vidéos) — {p['url']}")

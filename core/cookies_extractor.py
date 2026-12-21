@@ -37,7 +37,9 @@ def _is_logged_in(driver: uc.Chrome) -> bool:
     driver.get(YOUTUBE_URL)
     time.sleep(3)
     names = {c['name'] for c in driver.get_cookies()}
-    return 'SID' in names or 'HSID' in names or '__Secure-3PSID' in names
+    # Un __Secure-3PSID seul peut survivre à une session expirée : exiger les
+    # cookies de connexion réels (sinon yt-dlp reçoit des 401).
+    return {'SID', 'SAPISID', 'LOGIN_INFO'} <= names
 
 
 def _save_cookies(cookies: list):
@@ -69,19 +71,18 @@ def export_cookies(wait_fn=None):
     if wait_fn is None:
         wait_fn = lambda: input('Connectez-vous à YouTube, puis appuyez sur Entrée ici... ')
 
-    if Path(COOKIES_DAT).exists():
-        return
-
+    # Toujours rafraîchir depuis le profil Chrome : YouTube fait tourner les
+    # cookies de session, un cookies.dat ancien finit par être rejeté (401).
     try:
         driver = _build_driver(headless=True)
-        if _is_logged_in(driver):
-            cookies = driver.get_cookies()
+        try:
+            if _is_logged_in(driver):
+                _save_cookies(driver.get_cookies())
+                return
+        finally:
             driver.quit()
-            _save_cookies(cookies)
-            return
-        driver.quit()
-    except Exception:
-        pass
+    except Exception as e:
+        print(f'Rafraîchissement silencieux des cookies impossible : {e}')
 
     driver = _build_driver(headless=False)
     driver.get('https://accounts.google.com/ServiceLogin?service=youtube')
