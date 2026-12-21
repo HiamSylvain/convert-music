@@ -64,15 +64,14 @@ class App(tk.Tk):
     def _fetch_playlists(self):
         try:
             def _wait():
-                event = threading.Event()
-                def show_dialog():
-                    messagebox.showinfo(
-                        'Connexion requise',
-                        'Connectez-vous à YouTube dans la fenêtre Chrome qui vient de s\'ouvrir, puis cliquez OK.'
-                    )
-                    event.set()
-                self.after(0, show_dialog)
-                event.wait()
+                # Message informatif seulement : export_cookies attend lui-même
+                # la fermeture de la fenêtre Chrome.
+                self.after(0, lambda: messagebox.showinfo(
+                    'Connexion requise',
+                    'Connectez-vous à YouTube dans la fenêtre Chrome qui vient de s\'ouvrir.\n\n'
+                    'Quand votre photo de profil apparaît sur YouTube, FERMEZ la fenêtre Chrome : '
+                    'le chargement des playlists démarrera tout seul.'
+                ))
             export_cookies(wait_fn=_wait)
             self._playlists = get_user_playlists()
             self.after(0, self._populate_listbox)
