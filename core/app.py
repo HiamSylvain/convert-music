@@ -30,6 +30,8 @@ class App(tk.Tk):
         tk.Label(header, text='Mes Playlists YouTube', font=('Arial', 14, 'bold')).pack(side='left')
         self._reconnect_btn = tk.Button(header, text='Se reconnecter', command=self._on_reconnect)
         self._reconnect_btn.pack(side='right')
+        self._refresh_btn = tk.Button(header, text='Rafraîchir', command=self._on_refresh)
+        self._refresh_btn.pack(side='right', padx=5)
 
         frame = tk.Frame(self)
         frame.pack(fill='both', expand=True, padx=20)
@@ -60,10 +62,22 @@ class App(tk.Tk):
         self._status = tk.Label(self, text='', fg='gray')
         self._status.pack(pady=4)
 
-    def _load_playlists(self, force_login=False):
-        self._reconnect_btn.config(state='disabled')
-        self._status.config(text='Connexion à YouTube...' if force_login else 'Chargement des playlists...')
+    def _set_load_buttons(self, state):
+        self._reconnect_btn.config(state=state)
+        self._refresh_btn.config(state=state)
+
+    def _load_playlists(self, force_login=False, status_text=None):
+        self._set_load_buttons('disabled')
+        self._download_btn.config(state='disabled')
+        if status_text is None:
+            status_text = 'Connexion à YouTube...' if force_login else 'Chargement des playlists...'
+        self._status.config(text=status_text)
         threading.Thread(target=self._fetch_playlists, args=(force_login,), daemon=True).start()
+
+    def _on_refresh(self):
+        self._listbox.delete(0, 'end')
+        self._playlists = []
+        self._load_playlists(status_text='Rafraîchissement des playlists...')
 
     def _on_reconnect(self):
         if not messagebox.askyesno(
@@ -95,7 +109,8 @@ class App(tk.Tk):
             err = str(e)
             self.after(0, lambda: self._status.config(text=f'Erreur : {err}'))
         finally:
-            self.after(0, lambda: self._reconnect_btn.config(state='normal'))
+            self.after(0, lambda: self._set_load_buttons('normal'))
+            self.after(0, lambda: self._download_btn.config(state='normal'))
 
     def _populate_listbox(self):
         self._listbox.delete(0, 'end')
@@ -120,6 +135,7 @@ class App(tk.Tk):
         total = playlist.get('count', 0)
 
         self._download_btn.config(state='disabled')
+        self._set_load_buttons('disabled')
         self._progress.config(maximum=total, value=0)
         self._status.config(text=f'0 / {total} vidéos')
 
@@ -128,10 +144,16 @@ class App(tk.Tk):
             self.after(0, lambda: self._status.config(text=f'{done} / {total} vidéos'))
 
         def _run_download():
-            download_playlist(playlist['url'], self._output_dir, on_progress=on_progress)
-            self.after(0, lambda: self._download_btn.config(state='normal'))
-            self.after(0, lambda: self._progress.config(value=total))
-            self.after(0, lambda: self._status.config(text='Terminé !'))
+            try:
+                download_playlist(playlist['url'], self._output_dir, on_progress=on_progress)
+                self.after(0, lambda: self._progress.config(value=total))
+                self.after(0, lambda: self._status.config(text='Terminé !'))
+            except Exception as e:
+                err = str(e)
+                self.after(0, lambda: self._status.config(text=f'Erreur : {err}'))
+            finally:
+                self.after(0, lambda: self._download_btn.config(state='normal'))
+                self.after(0, lambda: self._set_load_buttons('normal'))
 
         threading.Thread(target=_run_download, daemon=True).start()
 
