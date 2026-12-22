@@ -2,6 +2,7 @@ import os
 import sys
 import threading
 import tkinter as tk
+import traceback
 from tkinter import filedialog, messagebox, ttk
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -102,10 +103,12 @@ class App(tk.Tk):
                     'le chargement des playlists démarrera tout seul.'
                 ))
             export_cookies(wait_fn=_wait, force=force_login)
+            self.after(0, lambda: self._status.config(text='Chargement des playlists...'))
             self._playlists = get_user_playlists()
             self.after(0, self._populate_listbox)
 
         except Exception as e:
+            traceback.print_exc()
             err = str(e)
             self.after(0, lambda: self._status.config(text=f'Erreur : {err}'))
         finally:

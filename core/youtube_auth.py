@@ -17,9 +17,15 @@ def get_user_playlists() -> list[dict]:
         info = ydl.extract_info(PLAYLISTS_URL, download=False)
 
     playlists = []
-    for entry in info.get('entries', []):
+    for entry in info.get('entries') or []:
         url = f"https://youtube.com/playlist?list={entry.get('id')}"
-        count = get_playlist_info(url).get('count', '?')
+        try:
+            count = get_playlist_info(url).get('count', '?')
+        except Exception as e:
+            # Une playlist illisible (Mix, playlist d'un autre devenue privée ou
+            # supprimée...) ne doit pas empêcher d'afficher les autres.
+            print(f"Playlist ignorée « {entry.get('title')} » : {e}")
+            continue
         playlists.append({
             'title': entry.get('title'),
             'url': url,
